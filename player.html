@@ -221,7 +221,7 @@
       const result = await post('obstacle', { name: playerName, answer: $('obstacle').value });
       if (state?.revealed) return;
       $('status').textContent = result.correct
-        ? 'Chính xác! Chờ MC công bố đáp án.'
+        ? 'Bạn đã đoán đúng chướng ngại vật!'
         : result.msg && !state?.leaderboard.find(p => p.name === playerName)?.locked
           ? result.msg
           : '';
