@@ -64,6 +64,9 @@ app.get('/player.html', (req, res) =>
 app.get('/dapan.jpg', (req, res) =>
   res.sendFile(path.join(__dirname, 'dapan.jpg'))
 );
+app.get('/theme.js', (req, res) =>
+  res.sendFile(path.join(__dirname, 'theme.js'))
+);
 
 const needAdmin = (req, res, next) =>
   req.get('x-admin-key') === ADMIN_KEY ? next() : res.status(401).json({ ok: false, msg: 'Sai mật khẩu MC' });

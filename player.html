@@ -1,7 +1,62 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thí sinh - Vượt Chướng Ngại Vật</title>
-<style>body{font-family:Arial,sans-serif;max-width:760px;margin:auto;padding:20px;background:#101827;color:#f8fafc}h1{color:#fbbf24}section{background:#1e293b;padding:16px;border-radius:14px;margin:14px 0}input,button{padding:11px;border-radius:8px;border:0;font-size:15px}input{width:calc(100% - 24px);margin:6px 0;background:#f8fafc}button{background:#f59e0b;font-weight:bold;cursor:pointer}.status{color:#fbbf24;min-height:22px}.score{font-size:18px;color:#86efac}.question{border-top:1px solid #475569;padding:14px 0}.hidden,.modal.hidden{display:none}.modal{position:fixed;inset:0;background:#020617dd;align-items:center;justify-content:center;padding:20px}.modal:not(.hidden){display:flex}.modal>div{background:#1e293b;padding:24px;border-radius:16px;max-width:600px;width:100%;border:2px solid #fbbf24}</style></head>
-<body><h1>Vượt Chướng Ngại Vật</h1>
+<script src="/theme.js"></script>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #101827;
+    --surface: #1e293b;
+    --text: #f8fafc;
+    --accent: #fbbf24;
+    --score: #86efac;
+    --border: #64748b;
+    --input: #f8fafc;
+    --input-text: #0f172a;
+    --button: #f59e0b;
+    --button-text: #111827;
+    --secondary: #334155;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --page: #eef3fa;
+    --surface: #fff;
+    --text: #0f172a;
+    --accent: #78350f;
+    --score: #065f46;
+    --border: #64748b;
+    --input: #fff;
+    --button: #1e40af;
+    --button-text: #fff;
+    --secondary: #dbeafe;
+  }
+  * { box-sizing: border-box; }
+  body { font: 1rem/1.5 Arial, sans-serif; max-width: 800px; margin: auto; padding: 20px; background: var(--page); color: var(--text); }
+  .page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); color: var(--accent); }
+  section { background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: 14px; margin: 14px 0; }
+  input, button { padding: 11px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+  input { width: 100%; margin: 6px 0; background: var(--input); color: var(--input-text); }
+  input::placeholder { color: #475569; }
+  button { background: var(--button); color: var(--button-text); font-weight: bold; cursor: pointer; }
+  #themeToggle, #closePopup { background: var(--secondary); color: var(--text); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .status, #answerStatus { color: var(--accent); }
+  .score { font-size: 1.125rem; color: var(--score); }
+  .puzzle { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border: 1px solid var(--border); border-radius: 10px; background: #0f172a; }
+  .puzzle img, .puzzle-tiles { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .puzzle img { object-fit: cover; }
+  .puzzle-tiles { display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); }
+  .puzzle-tile { display: grid; place-items: center; background: linear-gradient(135deg, #1d4ed8, #3730a3); color: #fff; font: bold clamp(1.25rem, 5vw, 2rem) Arial, sans-serif; box-shadow: inset 0 0 0 1px #ffffff33; }
+  .puzzle-tile.is-open { visibility: hidden; }
+  .modal { display: none; position: fixed; inset: 0; background: #020617dd; align-items: center; justify-content: center; padding: 20px; }
+  .modal:not(.hidden) { display: flex; }
+  .modal > div { background: var(--surface); padding: 24px; border-radius: 16px; max-width: 600px; width: 100%; border: 2px solid var(--border); }
+</style></head>
+<body>
+<header class="page-header">
+  <h1>Vượt Chướng Ngại Vật</h1>
+  <button id="themeToggle" type="button">Bật chế độ tối</button>
+</header>
 <section id="joinBox"><h2>Vào chơi</h2><input id="name" placeholder="Nhập tên của bạn" maxlength="24"><button onclick="join()">Tham gia</button></section>
 <div id="game" hidden>
   <p class="score">Người chơi: <b id="player"></b> · Điểm: <b id="score">0</b></p>
@@ -10,6 +65,13 @@
     <h2 id="topic"></h2>
     <p id="questionState">Đang chờ MC gửi câu hỏi.</p>
     <button id="showQuestion" type="button" hidden>Xem câu đang mở</button>
+  </section>
+  <section id="puzzleSection" hidden>
+    <h2>Bức tranh chướng ngại vật</h2>
+    <div class="puzzle">
+      <img src="/dapan.jpg" alt="Bức tranh chướng ngại vật">
+      <div id="puzzleTiles" class="puzzle-tiles" aria-hidden="true"></div>
+    </div>
   </section>
   <section>
     <h2>Đoán chướng ngại vật</h2>
@@ -33,6 +95,24 @@
   let state;
   let playerName;
   let currentClue = null;
+  const puzzleTiles = [];
+
+  function renderPuzzle() {
+    if (puzzleTiles.length === 0) {
+      for (const clue of state.clues) {
+        const tile = document.createElement('div');
+        tile.className = 'puzzle-tile';
+        tile.textContent = clue.idx + 1;
+        puzzleTiles.push(tile);
+        $('puzzleTiles').append(tile);
+      }
+    }
+    state.clues.forEach((clue, index) => {
+      const tile = puzzleTiles[index];
+      tile.classList.toggle('is-open', Boolean(clue.word || state.revealed));
+    });
+    $('puzzleSection').hidden = false;
+  }
 
   async function post(path, body) {
     const response = await fetch('/api/' + path, {
@@ -71,6 +151,7 @@
     if (!state || !playerName) return;
     $('topic').textContent = state.topic;
     $('score').textContent = state.leaderboard.find(p => p.name === playerName)?.score ?? 0;
+    renderPuzzle();
     const nextClue = state.activeClue;
     $('showQuestion').hidden = nextClue === null;
     $('questionState').textContent = nextClue === null
