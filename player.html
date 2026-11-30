@@ -64,6 +64,7 @@
   <section>
     <h2 id="topic"></h2>
     <p id="questionState" role="status">Đang chờ MC gửi câu hỏi.</p>
+    <p id="questionCountdown" role="timer" hidden></p>
     <button id="showQuestion" type="button" hidden>Xem câu đang mở</button>
   </section>
   <section id="puzzleSection" hidden>
@@ -82,6 +83,7 @@
   <div>
     <h2 id="popupTitle"></h2>
     <p id="popupQuestion"></p>
+    <p id="popupCountdown" role="timer"></p>
     <p id="scoringRule"></p>
     <form id="answerForm">
       <input id="answer" aria-label="Đáp án hàng ngang" placeholder="Nhập đáp án" required>
@@ -96,7 +98,17 @@
   let state;
   let playerName;
   let currentClue = null;
+  let deadline = 0;
   const puzzleTiles = [];
+
+  function updateCountdown() {
+    if (state?.activeClue == null) return;
+    const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    const text = 'Còn ' + seconds + ' giây';
+    $('questionCountdown').textContent = text;
+    $('popupCountdown').textContent = text;
+  }
+  setInterval(updateCountdown, 100);
 
   function renderPuzzle() {
     if (puzzleTiles.length === 0) {
@@ -110,7 +122,7 @@
     }
     state.clues.forEach((clue, index) => {
       const tile = puzzleTiles[index];
-      tile.classList.toggle('is-open', Boolean(clue.word || state.revealed));
+      tile.classList.toggle('is-open', Boolean(clue.tileOpen));
     });
     $('puzzleSection').hidden = false;
   }
@@ -148,8 +160,8 @@
     const clue = state.clues[currentClue];
     $('popupTitle').textContent = clue.label;
     $('popupQuestion').textContent = clue.q + ' (' + clue.length + ' chữ cái)';
-    const { max, min, lossPerSecond } = state.clueScoring;
-    $('scoringRule').textContent = `Tối đa ${max} điểm. Giảm ${lossPerSecond} điểm mỗi giây, còn ít nhất ${min} điểm.`;
+    const { max, lossPerSecond } = state.clueScoring;
+    $('scoringRule').textContent = `Tối đa ${max} điểm. Giảm ${lossPerSecond} điểm mỗi giây.`;
     $('popup').classList.remove('hidden');
     $('answer').focus();
   }
@@ -163,6 +175,8 @@
     renderPuzzle();
     const answered = state.activeAnswered.includes(playerName);
     const nextClue = locked || answered ? null : state.activeClue;
+    $('questionCountdown').hidden = locked || state.activeClue === null;
+    updateCountdown();
     $('showQuestion').hidden = nextClue === null;
     $('questionState').textContent = locked
       ? 'BẠN ĐÃ MẤT LƯỢT'
@@ -222,6 +236,7 @@
     if (state?.revealed && !next.revealed) $('status').textContent = '';
     if (next.leaderboard.some(p => p.name === playerName && p.locked)) $('status').textContent = '';
     state = next;
+    deadline = performance.now() + (next.activeRemainingMs ?? 0);
     render();
   };
   try { $('name').value = sessionStorage.getItem('olympia-player-name') || ''; } catch {}

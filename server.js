@@ -13,38 +13,44 @@ const MC_SESSION_MS = 12 * 60 * 60 * 1000;
 const mcSessions = new Map();
 const REWARDS = { 1: 700, 2: 600, 3: 500, 4: 400, 5: 300, 6: 200 };
 const CLUE_POINTS = 100;
-const MIN_CLUE_POINTS = 20;
+const CLUE_DURATION_MS = 15000;
 const CLUE_POINTS_LOST_PER_SECOND = 2;
+const MIN_CLUE_POINTS = CLUE_POINTS - (CLUE_DURATION_MS / 1000 - 1) * CLUE_POINTS_LOST_PER_SECOND;
 const LOCK_MESSAGE = 'BẠN ĐÃ MẤT LƯỢT';
 const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
 
 let G;
 function fresh() {
+  clearTimeout(G?.activeClue?.timeout);
   G = { activeClue: null, opened: {}, revealed: false, winner: null, pending: null, players: Object.create(null), lockedBrowsers: new Map() };
 }
 fresh();
 
 function closeClue() {
   if (!G.activeClue) return;
-  const { idx, answered } = G.activeClue;
+  const { idx, answered, timeout } = G.activeClue;
+  clearTimeout(timeout);
   G.opened[idx] = { by: answered.values().next().value ?? null };
   G.activeClue = null;
 }
 
-const openedCount = () => Object.keys(G.opened).length;
+const hasActiveSolve = () => Boolean(G.activeClue?.answered.size);
+const openedCount = () => Object.keys(G.opened).length + Number(hasActiveSolve());
 const reward = () => REWARDS[Math.max(1, Math.min(6, openedCount() || 1))];
 
-// Chỉ gửi cho client những gì được phép thấy. Đáp án chỉ lộ khi ô đã mở.
+// Mảnh ghép có thể mở trước khi MC công bố đáp án.
 function publicState() {
   return {
     topic: data.topic,
     image: data.image,
     obstacleLength: data.obstacle.length,
     activeClue: G.activeClue?.idx ?? null,
+    activeRemainingMs: G.activeClue ? Math.max(0, G.activeClue.endsAt - performance.now()) : null,
     activeAnswered: G.activeClue ? [...G.activeClue.answered] : [],
     clueScoring: { max: CLUE_POINTS, min: MIN_CLUE_POINTS, lossPerSecond: CLUE_POINTS_LOST_PER_SECOND },
     clues: data.clues.map((c, i) => ({
       idx: i, label: c.label, q: c.q, length: c.answer.length,
+      tileOpen: Boolean(G.revealed || G.opened[i] || (G.activeClue?.idx === i && hasActiveSolve())),
       word: (G.opened[i] || G.revealed) ? c.answer : null,
       by: G.opened[i] ? G.opened[i].by : null
     })),
@@ -180,9 +186,15 @@ app.post('/api/answer', (req, res) => {
   if (isLocked(req, name)) return res.status(403).json({ ok: false, msg: LOCK_MESSAGE });
   const clue = G.activeClue;
   if (G.revealed || clue?.idx !== idx) return res.json({ ok: false, msg: 'Câu này hiện không nhận đáp án.' });
+  const receivedAt = performance.now();
+  if (receivedAt >= clue.endsAt) {
+    closeClue();
+    broadcast();
+    return res.json({ ok: false, msg: 'Đã hết giờ trả lời.' });
+  }
   if (clue.answered.has(name)) return res.json({ ok: false, msg: 'Bạn đã nhận điểm cho câu này.' });
   if (norm(req.body.answer) !== norm(data.clues[idx].answer)) return res.json({ ok: false, correct: false });
-  const elapsedSeconds = Math.floor((performance.now() - clue.startedAt) / 1000);
+  const elapsedSeconds = Math.floor((receivedAt - clue.startedAt) / 1000);
   const points = Math.max(MIN_CLUE_POINTS, CLUE_POINTS - elapsedSeconds * CLUE_POINTS_LOST_PER_SECOND);
   clue.answered.add(name);
   const contestant = player(name);
@@ -230,7 +242,12 @@ app.post('/api/admin/open', needAdmin, (req, res) => {
   if (G.revealed || G.opened[idx]) return res.status(409).json({ ok: false, msg: 'Câu này đã kết thúc.' });
   if (G.activeClue?.idx === idx) return res.json({ ok: true });
   closeClue();
-  G.activeClue = { idx, startedAt: performance.now(), answered: new Set() };
+  const startedAt = performance.now();
+  const timeout = setTimeout(() => {
+    closeClue();
+    broadcast();
+  }, CLUE_DURATION_MS);
+  G.activeClue = { idx, startedAt, endsAt: startedAt + CLUE_DURATION_MS, answered: new Set(), timeout };
   broadcast(); res.json({ ok: true });
 });
 

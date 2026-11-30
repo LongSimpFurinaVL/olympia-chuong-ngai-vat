@@ -134,6 +134,13 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     let S = null, wasRevealed = false;
+    let deadline = 0;
+
+    function updateCountdown() {
+      const timer = $('clueCountdown');
+      if (timer) timer.textContent = Math.max(0, Math.ceil((deadline - performance.now()) / 1000)) + ' giây';
+    }
+    setInterval(updateCountdown, 100);
 
     async function admin(path, body) {
       try {
@@ -153,7 +160,7 @@
     }
 
     function render() {
-      const opened = S.clues.filter(c => c.word).length;
+      const opened = S.clues.filter(c => c.tileOpen).length;
       $('topic').textContent = 'Chủ đề: ' + S.topic;
       $('lenBadge').textContent = S.obstacleLength + ' CHỮ CÁI';
       $('reward').textContent = '+' + S.reward + 'đ';
@@ -162,7 +169,7 @@
       // Tiles
       $('tiles').innerHTML = S.clues.map(c => `
         <div onclick="admin('open',{idx:${c.idx}})"
-          class="tile cursor-pointer text-white font-display font-black flex items-center justify-center text-3xl sm:text-4xl ${c.word ? 'opacity-0 scale-90 pointer-events-none' : ''}">
+          class="tile cursor-pointer text-white font-display font-black flex items-center justify-center text-3xl sm:text-4xl ${c.tileOpen ? 'opacity-0 scale-90 pointer-events-none' : ''}">
           ${c.idx + 1}
         </div>`).join('');
       $('star').classList.toggle('opacity-0', opened >= 6);
@@ -183,6 +190,7 @@
             </div>
             ${done ? '' : S.activeClue === c.idx
               ? `<div class="flex flex-wrap items-center justify-end gap-2">
+                  <span id="clueCountdown" role="timer" class="text-sm font-black tabular-nums"></span>
                   <span class="text-xs font-bold text-amber-400">${S.activeAnswered.length} trả lời đúng</span>
                   <button onclick="admin('close',{idx:${c.idx}})" class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">Chốt câu</button>
                 </div>`
@@ -233,7 +241,12 @@
 
     // Cập nhật thời gian thực qua SSE (tự kết nối lại khi mất mạng)
     const es = new EventSource('/api/events');
-    es.onmessage = e => { S = JSON.parse(e.data); render(); };
+    es.onmessage = e => {
+      S = JSON.parse(e.data);
+      deadline = performance.now() + (S.activeRemainingMs ?? 0);
+      render();
+      updateCountdown();
+    };
   </script>
 </body>
 </html>
