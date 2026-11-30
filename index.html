@@ -181,7 +181,12 @@
               <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${done ? 'bg-emerald-900/60 text-emerald-300' : 'bg-slate-800 text-amber-400 border border-slate-700'}">${c.length} chữ cái</span>
               ${done && c.by ? `<span class="text-[10px] bg-emerald-900/60 text-emerald-300 font-bold px-2 py-0.5 rounded-full">✓ ${esc(c.by)}</span>` : ''}
             </div>
-            ${done ? '' : S.activeClue === c.idx ? '<span class="text-xs font-bold text-amber-400">Đang nhận đáp án</span>' : `<button onclick="admin('open',{idx:${c.idx}})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] active:scale-95 shrink-0">Gửi câu hỏi</button>`}
+            ${done ? '' : S.activeClue === c.idx
+              ? `<div class="flex flex-wrap items-center justify-end gap-2">
+                  <span class="text-xs font-bold text-amber-400">${S.activeAnswered.length} trả lời đúng</span>
+                  <button onclick="admin('close',{idx:${c.idx}})" class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">Chốt câu</button>
+                </div>`
+              : `<button onclick="admin('open',{idx:${c.idx}})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] active:scale-95 shrink-0">Gửi câu hỏi</button>`}
           </div>
           <p class="text-xs text-slate-300 leading-relaxed">${esc(c.q)}</p>
           <div class="flex items-center gap-1 flex-wrap">${boxes}</div>

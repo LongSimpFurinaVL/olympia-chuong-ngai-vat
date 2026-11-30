@@ -13,6 +13,8 @@ const MC_SESSION_MS = 12 * 60 * 60 * 1000;
 const mcSessions = new Map();
 const REWARDS = { 1: 700, 2: 600, 3: 500, 4: 400, 5: 300, 6: 200 };
 const CLUE_POINTS = 100;
+const MIN_CLUE_POINTS = 20;
+const CLUE_POINTS_LOST_PER_SECOND = 2;
 const LOCK_MESSAGE = 'BẠN ĐÃ MẤT LƯỢT';
 const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
 
@@ -21,6 +23,13 @@ function fresh() {
   G = { activeClue: null, opened: {}, revealed: false, winner: null, pending: null, players: Object.create(null), lockedBrowsers: new Map() };
 }
 fresh();
+
+function closeClue() {
+  if (!G.activeClue) return;
+  const { idx, answered } = G.activeClue;
+  G.opened[idx] = { by: answered.values().next().value ?? null };
+  G.activeClue = null;
+}
 
 const openedCount = () => Object.keys(G.opened).length;
 const reward = () => REWARDS[Math.max(1, Math.min(6, openedCount() || 1))];
@@ -31,7 +40,9 @@ function publicState() {
     topic: data.topic,
     image: data.image,
     obstacleLength: data.obstacle.length,
-    activeClue: G.activeClue,
+    activeClue: G.activeClue?.idx ?? null,
+    activeAnswered: G.activeClue ? [...G.activeClue.answered] : [],
+    clueScoring: { max: CLUE_POINTS, min: MIN_CLUE_POINTS, lossPerSecond: CLUE_POINTS_LOST_PER_SECOND },
     clues: data.clues.map((c, i) => ({
       idx: i, label: c.label, q: c.q, length: c.answer.length,
       word: (G.opened[i] || G.revealed) ? c.answer : null,
@@ -167,13 +178,18 @@ app.post('/api/answer', (req, res) => {
   const idx = Number(req.body.idx);
   if (!name || !data.clues[idx]) return res.status(400).json({ ok: false, msg: 'Dữ liệu không hợp lệ' });
   if (isLocked(req, name)) return res.status(403).json({ ok: false, msg: LOCK_MESSAGE });
-  if (G.revealed || G.activeClue !== idx) return res.json({ ok: false, msg: 'Câu này hiện không nhận đáp án.' });
+  const clue = G.activeClue;
+  if (G.revealed || clue?.idx !== idx) return res.json({ ok: false, msg: 'Câu này hiện không nhận đáp án.' });
+  if (clue.answered.has(name)) return res.json({ ok: false, msg: 'Bạn đã nhận điểm cho câu này.' });
   if (norm(req.body.answer) !== norm(data.clues[idx].answer)) return res.json({ ok: false, correct: false });
-  G.opened[idx] = { by: name };
-  G.activeClue = null;
-  const p = player(name); p.score += CLUE_POINTS; p.solved += 1;
+  const elapsedSeconds = Math.floor((performance.now() - clue.startedAt) / 1000);
+  const points = Math.max(MIN_CLUE_POINTS, CLUE_POINTS - elapsedSeconds * CLUE_POINTS_LOST_PER_SECOND);
+  clue.answered.add(name);
+  const contestant = player(name);
+  contestant.score += points;
+  contestant.solved += 1;
   broadcast();
-  res.json({ ok: true, correct: true, points: CLUE_POINTS });
+  res.json({ ok: true, correct: true, points });
 });
 
 app.post('/api/obstacle', (req, res) => {
@@ -212,14 +228,24 @@ app.post('/api/admin/open', needAdmin, (req, res) => {
   const idx = Number(req.body.idx);
   if (!Number.isInteger(idx) || !data.clues[idx]) return res.status(400).json({ ok: false, msg: 'Câu hỏi không hợp lệ.' });
   if (G.revealed || G.opened[idx]) return res.status(409).json({ ok: false, msg: 'Câu này đã kết thúc.' });
-  G.activeClue = idx;
+  if (G.activeClue?.idx === idx) return res.json({ ok: true });
+  closeClue();
+  G.activeClue = { idx, startedAt: performance.now(), answered: new Set() };
   broadcast(); res.json({ ok: true });
+});
+
+app.post('/api/admin/close', needAdmin, (req, res) => {
+  if (G.activeClue?.idx === req.body.idx) {
+    closeClue();
+    broadcast();
+  }
+  res.json({ ok: true });
 });
 
 app.post('/api/admin/reveal', needAdmin, (req, res) => {
   if (G.pending) { G.winner = G.pending; G.pending = null; }
   G.revealed = true;
-  G.activeClue = null;
+  closeClue();
   broadcast(); res.json({ ok: true });
 });
 

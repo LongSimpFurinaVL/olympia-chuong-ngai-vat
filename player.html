@@ -82,6 +82,7 @@
   <div>
     <h2 id="popupTitle"></h2>
     <p id="popupQuestion"></p>
+    <p id="scoringRule"></p>
     <form id="answerForm">
       <input id="answer" aria-label="Đáp án hàng ngang" placeholder="Nhập đáp án" required>
       <p id="answerStatus" role="status"></p>
@@ -147,6 +148,8 @@
     const clue = state.clues[currentClue];
     $('popupTitle').textContent = clue.label;
     $('popupQuestion').textContent = clue.q + ' (' + clue.length + ' chữ cái)';
+    const { max, min, lossPerSecond } = state.clueScoring;
+    $('scoringRule').textContent = `Tối đa ${max} điểm. Giảm ${lossPerSecond} điểm mỗi giây, còn ít nhất ${min} điểm.`;
     $('popup').classList.remove('hidden');
     $('answer').focus();
   }
@@ -158,10 +161,13 @@
     const locked = Boolean(contestant?.locked);
     $('score').textContent = contestant?.score ?? 0;
     renderPuzzle();
-    const nextClue = locked ? null : state.activeClue;
+    const answered = state.activeAnswered.includes(playerName);
+    const nextClue = locked || answered ? null : state.activeClue;
     $('showQuestion').hidden = nextClue === null;
     $('questionState').textContent = locked
       ? 'BẠN ĐÃ MẤT LƯỢT'
+      : answered
+      ? 'Bạn đã trả lời đúng. Chờ MC chốt câu.'
       : nextClue === null
       ? 'Đang chờ MC gửi câu hỏi.'
       : state.clues[nextClue].label + ' đang nhận đáp án.';
