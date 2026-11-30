@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const data = JSON.parse(fs.readFileSync(path.join(__dirname, 'questions.json'), 'utf8'));
-const ADMIN_KEY = process.env.ADMIN_KEY || 'mc123';
+const ADMIN_KEY = 'mc123';
 const REWARDS = { 1: 700, 2: 600, 3: 500, 4: 400, 5: 300, 6: 200 };
 const CLUE_POINTS = 100;
 const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
