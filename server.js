@@ -52,6 +52,9 @@ app.get(['/', '/index.html'], (req, res) =>
 app.get('/mc.html', (req, res) =>
   res.sendFile(path.join(__dirname, 'mc.html'))
 );
+app.get('/player.html', (req, res) =>
+  res.sendFile(path.join(__dirname, 'player.html'))
+);
 
 const needAdmin = (req, res, next) =>
   req.get('x-admin-key') === ADMIN_KEY ? next() : res.status(401).json({ ok: false, msg: 'Sai mật khẩu MC' });
