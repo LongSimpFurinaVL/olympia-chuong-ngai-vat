@@ -161,7 +161,7 @@
     const nextClue = locked ? null : state.activeClue;
     $('showQuestion').hidden = nextClue === null;
     $('questionState').textContent = locked
-      ? 'Bạn đã đoán sai chướng ngại vật. Hãy chờ MC cho chơi lại.'
+      ? 'BẠN ĐÃ MẤT LƯỢT'
       : nextClue === null
       ? 'Đang chờ MC gửi câu hỏi.'
       : state.clues[nextClue].label + ' đang nhận đáp án.';

@@ -13,7 +13,7 @@ const MC_SESSION_MS = 12 * 60 * 60 * 1000;
 const mcSessions = new Map();
 const REWARDS = { 1: 700, 2: 600, 3: 500, 4: 400, 5: 300, 6: 200 };
 const CLUE_POINTS = 100;
-const LOCK_MESSAGE = 'Bạn đã đoán sai chướng ngại vật. Hãy chờ MC cho chơi lại.';
+const LOCK_MESSAGE = 'BẠN ĐÃ MẤT LƯỢT';
 const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
 
 let G;
