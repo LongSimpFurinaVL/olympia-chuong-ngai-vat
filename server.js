@@ -11,7 +11,9 @@ const CLUE_POINTS = 100;
 const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
 
 let G;
-function fresh() { G = { opened: {}, revealed: false, winner: null, pending: null, players: {} }; }
+function fresh() {
+  G = { activeClue: null, opened: {}, revealed: false, winner: null, pending: null, players: Object.create(null) };
+}
 fresh();
 
 const openedCount = () => Object.keys(G.opened).length;
@@ -23,6 +25,7 @@ function publicState() {
     topic: data.topic,
     image: data.image,
     obstacleLength: data.obstacle.length,
+    activeClue: G.activeClue,
     clues: data.clues.map((c, i) => ({
       idx: i, label: c.label, q: c.q, length: c.answer.length,
       word: (G.opened[i] || G.revealed) ? c.answer : null,
@@ -58,6 +61,9 @@ app.get(['/mc.html', '/mc-control.html'], (req, res) =>
 app.get('/player.html', (req, res) =>
   res.sendFile(path.join(__dirname, 'player.html'))
 );
+app.get('/dapan.jpg', (req, res) =>
+  res.sendFile(path.join(__dirname, 'dapan.jpg'))
+);
 
 const needAdmin = (req, res, next) =>
   req.get('x-admin-key') === ADMIN_KEY ? next() : res.status(401).json({ ok: false, msg: 'Sai mật khẩu MC' });
@@ -91,9 +97,10 @@ app.post('/api/answer', (req, res) => {
   const name = cleanName(req.body.name);
   const idx = Number(req.body.idx);
   if (!name || !data.clues[idx]) return res.status(400).json({ ok: false, msg: 'Dữ liệu không hợp lệ' });
-  if (G.opened[idx] || G.revealed) return res.json({ ok: false, msg: 'Hàng này đã được mở' });
+  if (G.revealed || G.activeClue !== idx) return res.json({ ok: false, msg: 'Câu này hiện không nhận đáp án.' });
   if (norm(req.body.answer) !== norm(data.clues[idx].answer)) return res.json({ ok: false, correct: false });
   G.opened[idx] = { by: name };
+  G.activeClue = null;
   const p = player(name); p.score += CLUE_POINTS; p.solved += 1;
   broadcast();
   res.json({ ok: true, correct: true, points: CLUE_POINTS });
@@ -114,14 +121,16 @@ app.post('/api/obstacle', (req, res) => {
 // ---- MC ----
 app.post('/api/admin/open', needAdmin, (req, res) => {
   const idx = Number(req.body.idx);
-  if (!data.clues[idx]) return res.status(400).json({ ok: false });
-  if (!G.opened[idx]) G.opened[idx] = { by: 'MC' };
+  if (!Number.isInteger(idx) || !data.clues[idx]) return res.status(400).json({ ok: false, msg: 'Câu hỏi không hợp lệ.' });
+  if (G.revealed || G.opened[idx]) return res.status(409).json({ ok: false, msg: 'Câu này đã kết thúc.' });
+  G.activeClue = idx;
   broadcast(); res.json({ ok: true });
 });
 
 app.post('/api/admin/reveal', needAdmin, (req, res) => {
   if (G.pending) { G.winner = G.pending; G.pending = null; }
   G.revealed = true;
+  G.activeClue = null;
   broadcast(); res.json({ ok: true });
 });
 

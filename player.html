@@ -3,14 +3,129 @@
 <style>body{font-family:Arial,sans-serif;max-width:760px;margin:auto;padding:20px;background:#101827;color:#f8fafc}h1{color:#fbbf24}section{background:#1e293b;padding:16px;border-radius:14px;margin:14px 0}input,button{padding:11px;border-radius:8px;border:0;font-size:15px}input{width:calc(100% - 24px);margin:6px 0;background:#f8fafc}button{background:#f59e0b;font-weight:bold;cursor:pointer}.status{color:#fbbf24;min-height:22px}.score{font-size:18px;color:#86efac}.question{border-top:1px solid #475569;padding:14px 0}.hidden,.modal.hidden{display:none}.modal{position:fixed;inset:0;background:#020617dd;align-items:center;justify-content:center;padding:20px}.modal:not(.hidden){display:flex}.modal>div{background:#1e293b;padding:24px;border-radius:16px;max-width:600px;width:100%;border:2px solid #fbbf24}</style></head>
 <body><h1>Vượt Chướng Ngại Vật</h1>
 <section id="joinBox"><h2>Vào chơi</h2><input id="name" placeholder="Nhập tên của bạn" maxlength="24"><button onclick="join()">Tham gia</button></section>
-<div id="game" hidden><p class="score">Người chơi: <b id="player"></b> · Điểm: <b id="score">0</b></p><p id="status" class="status">MC chưa mở câu hỏi nào.</p><section><h2 id="topic"></h2><div id="clues"><p>Câu hỏi sẽ xuất hiện khi MC chọn mở.</p></div></section><section><h2>Đoán chướng ngại vật</h2><input id="obstacle" placeholder="Nhập đáp án"><button onclick="guessObstacle()">Gửi đáp án</button></section></div>
-<div id="popup" class="modal hidden"><div><h2 id="popupTitle">Câu hỏi mới</h2><p id="popupQuestion"></p><button onclick="closePopup()">Xem và trả lời</button></div></div>
+<div id="game" hidden>
+  <p class="score">Người chơi: <b id="player"></b> · Điểm: <b id="score">0</b></p>
+  <p id="status" class="status" role="status"></p>
+  <section>
+    <h2 id="topic"></h2>
+    <p id="questionState">Đang chờ MC gửi câu hỏi.</p>
+    <button id="showQuestion" type="button" hidden>Xem câu đang mở</button>
+  </section>
+  <section>
+    <h2>Đoán chướng ngại vật</h2>
+    <form id="obstacleForm"><input id="obstacle" aria-label="Đáp án chướng ngại vật" placeholder="Nhập đáp án" required><button>Gửi đáp án</button></form>
+  </section>
+</div>
+<div id="popup" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
+  <div>
+    <h2 id="popupTitle"></h2>
+    <p id="popupQuestion"></p>
+    <form id="answerForm">
+      <input id="answer" aria-label="Đáp án hàng ngang" placeholder="Nhập đáp án" required>
+      <p id="answerStatus" role="status"></p>
+      <button id="sendAnswer">Trả lời</button>
+      <button id="closePopup" type="button">Đóng</button>
+    </form>
+  </div>
+</div>
 <script>
-let state,name,seen=new Set();const $=id=>document.getElementById(id);
-async function join(){name=$('name').value.trim();if(!name)return $('status').textContent='Hãy nhập tên trước.';const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});if(!r.ok)return $('status').textContent='Không thể tham gia.';$('player').textContent=name;$('joinBox').hidden=true;$('game').hidden=false;render();}
-async function sendAnswer(idx){const input=$('a'+idx);const r=await fetch('/api/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,idx,answer:input.value})});const d=await r.json();$('status').textContent=d.correct?'Chính xác! Bạn được '+d.points+' điểm.':d.msg||'Đáp án chưa đúng.';if(d.correct)input.disabled=true;}
-async function guessObstacle(){const r=await fetch('/api/obstacle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,answer:$('obstacle').value})});const d=await r.json();$('status').textContent=d.correct?'Đúng! Chờ MC xác nhận hiển thị đáp án.':'Đáp án chướng ngại vật chưa đúng.';}
-function render(){if(!state)return;$('topic').textContent=state.topic;$('score').textContent=(state.leaderboard.find(p=>p.name===name)||{score:0}).score;const opened=state.clues.filter(c=>c.word);$('clues').innerHTML=opened.length?opened.map(c=>`<div class="question"><b>${c.idx+1}. ${c.q}</b><br><small>${c.length} chữ cái</small><br><input id="a${c.idx}" placeholder="Nhập đáp án"><button onclick="sendAnswer(${c.idx})">Trả lời</button></div>`).join(''):'<p>MC chưa mở câu hỏi nào.</p>';if(state.revealed)$('status').textContent='Đáp án chướng ngại vật: '+state.obstacle;}
-function closePopup(){$('popup').classList.add('hidden');}
-const es=new EventSource('/api/events');es.onmessage=e=>{const next=JSON.parse(e.data);if(name&&state){next.clues.filter(c=>c.word&&!seen.has(c.idx)).forEach(c=>{$('popupTitle').textContent='Câu hỏi hàng ngang '+(c.idx+1);$('popupQuestion').textContent=c.q;$('popup').classList.remove('hidden');});}if(next.clues)next.clues.filter(c=>c.word).forEach(c=>seen.add(c.idx));state=next;if(name)render();};
-</script></body></html>
+  const $ = id => document.getElementById(id);
+  let state;
+  let playerName;
+  let currentClue = null;
+
+  async function post(path, body) {
+    const response = await fetch('/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    return response.json();
+  }
+
+  async function join() {
+    const name = $('name').value.trim();
+    if (!name || playerName) return;
+    try {
+      const result = await post('join', { name });
+      if (!result.ok) throw new Error();
+      playerName = name;
+      $('player').textContent = name;
+      $('joinBox').hidden = true;
+      $('game').hidden = false;
+      render();
+    } catch {
+      alert('Không thể tham gia. Vui lòng thử lại.');
+    }
+  }
+
+  function showQuestion() {
+    const clue = state.clues[currentClue];
+    $('popupTitle').textContent = clue.label;
+    $('popupQuestion').textContent = clue.q + ' (' + clue.length + ' chữ cái)';
+    $('popup').classList.remove('hidden');
+    $('answer').focus();
+  }
+
+  function render() {
+    if (!state || !playerName) return;
+    $('topic').textContent = state.topic;
+    $('score').textContent = state.leaderboard.find(p => p.name === playerName)?.score ?? 0;
+    const nextClue = state.activeClue;
+    $('showQuestion').hidden = nextClue === null;
+    $('questionState').textContent = nextClue === null
+      ? 'Đang chờ MC gửi câu hỏi.'
+      : state.clues[nextClue].label + ' đang nhận đáp án.';
+    if (nextClue !== currentClue) {
+      currentClue = nextClue;
+      $('answerForm').reset();
+      $('answerStatus').textContent = '';
+      $('popup').classList.add('hidden');
+      if (currentClue !== null) showQuestion();
+    }
+    $('obstacleForm').hidden = state.revealed || Boolean(state.pending);
+    if (state.revealed) $('status').textContent = 'Đáp án chướng ngại vật là ' + state.obstacle;
+  }
+
+  $('showQuestion').onclick = showQuestion;
+  $('closePopup').onclick = () => $('popup').classList.add('hidden');
+
+  $('answerForm').onsubmit = async event => {
+    event.preventDefault();
+    const idx = currentClue;
+    if (idx === null) return;
+    $('sendAnswer').disabled = true;
+    try {
+      const result = await post('answer', { name: playerName, idx, answer: $('answer').value });
+      if (result.correct) $('status').textContent = 'Chính xác! Bạn được ' + result.points + ' điểm.';
+      else if (currentClue === idx) $('answerStatus').textContent = result.msg || 'Đáp án chưa đúng. Bạn có thể thử lại.';
+    } catch {
+      if (currentClue === idx) $('answerStatus').textContent = 'Không gửi được đáp án. Vui lòng thử lại.';
+    } finally {
+      $('sendAnswer').disabled = false;
+    }
+  };
+
+  $('obstacleForm').onsubmit = async event => {
+    event.preventDefault();
+    try {
+      const result = await post('obstacle', { name: playerName, answer: $('obstacle').value });
+      if (state?.revealed) return;
+      $('status').textContent = result.correct
+        ? 'Chính xác! Chờ MC công bố đáp án.'
+        : result.msg || 'Đáp án chướng ngại vật chưa đúng.';
+    } catch {
+      $('status').textContent = 'Không gửi được đáp án. Vui lòng thử lại.';
+    }
+  };
+
+  const events = new EventSource('/api/events');
+  events.onmessage = event => {
+    const next = JSON.parse(event.data);
+    if (state?.revealed && !next.revealed) $('status').textContent = '';
+    state = next;
+    render();
+  };
+</script>
+</body>
+</html>
