@@ -63,7 +63,7 @@
   <p id="status" class="status" role="status"></p>
   <section>
     <h2 id="topic"></h2>
-    <p id="questionState">Đang chờ MC gửi câu hỏi.</p>
+    <p id="questionState" role="status">Đang chờ MC gửi câu hỏi.</p>
     <button id="showQuestion" type="button" hidden>Xem câu đang mở</button>
   </section>
   <section id="puzzleSection" hidden>
@@ -128,8 +128,12 @@
     if (!name || playerName) return;
     try {
       const result = await post('join', { name });
-      if (!result.ok) throw new Error();
+      if (!result.ok) {
+        alert(result.msg || 'Không thể tham gia. Vui lòng thử lại.');
+        return;
+      }
       playerName = name;
+      try { sessionStorage.setItem('olympia-player-name', name); } catch {}
       $('player').textContent = name;
       $('joinBox').hidden = true;
       $('game').hidden = false;
@@ -150,11 +154,15 @@
   function render() {
     if (!state || !playerName) return;
     $('topic').textContent = state.topic;
-    $('score').textContent = state.leaderboard.find(p => p.name === playerName)?.score ?? 0;
+    const contestant = state.leaderboard.find(p => p.name === playerName);
+    const locked = Boolean(contestant?.locked);
+    $('score').textContent = contestant?.score ?? 0;
     renderPuzzle();
-    const nextClue = state.activeClue;
+    const nextClue = locked ? null : state.activeClue;
     $('showQuestion').hidden = nextClue === null;
-    $('questionState').textContent = nextClue === null
+    $('questionState').textContent = locked
+      ? 'Bạn đã đoán sai chướng ngại vật. Hãy chờ MC cho chơi lại.'
+      : nextClue === null
       ? 'Đang chờ MC gửi câu hỏi.'
       : state.clues[nextClue].label + ' đang nhận đáp án.';
     if (nextClue !== currentClue) {
@@ -164,7 +172,7 @@
       $('popup').classList.add('hidden');
       if (currentClue !== null) showQuestion();
     }
-    $('obstacleForm').hidden = state.revealed || Boolean(state.pending);
+    $('obstacleForm').hidden = locked || state.revealed || Boolean(state.pending);
     if (state.revealed) $('status').textContent = 'Đáp án chướng ngại vật là ' + state.obstacle;
   }
 
@@ -194,7 +202,9 @@
       if (state?.revealed) return;
       $('status').textContent = result.correct
         ? 'Chính xác! Chờ MC công bố đáp án.'
-        : result.msg || 'Đáp án chướng ngại vật chưa đúng.';
+        : result.msg && !state?.leaderboard.find(p => p.name === playerName)?.locked
+          ? result.msg
+          : '';
     } catch {
       $('status').textContent = 'Không gửi được đáp án. Vui lòng thử lại.';
     }
@@ -204,9 +214,12 @@
   events.onmessage = event => {
     const next = JSON.parse(event.data);
     if (state?.revealed && !next.revealed) $('status').textContent = '';
+    if (next.leaderboard.some(p => p.name === playerName && p.locked)) $('status').textContent = '';
     state = next;
     render();
   };
+  try { $('name').value = sessionStorage.getItem('olympia-player-name') || ''; } catch {}
+  if ($('name').value) join();
 </script>
 </body>
 </html>

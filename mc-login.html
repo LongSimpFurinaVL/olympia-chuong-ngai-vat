@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập MC</title>
+  <script src="/theme.js"></script>
+  <style>
+    :root { color-scheme: dark; --page: #101827; --surface: #1e293b; --text: #f8fafc; --error: #fda4af; }
+    :root[data-theme="light"] { color-scheme: light; --page: #eef3fa; --surface: #fff; --text: #0f172a; --error: #9f1239; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; display: grid; place-items: center; margin: 0; padding: 20px; font: 1rem/1.5 system-ui, sans-serif; background: var(--page); color: var(--text); }
+    main { width: min(100%, 420px); padding: 24px; border: 1px solid #64748b; border-radius: 16px; background: var(--surface); }
+    h1 { margin: 12px 0 16px; }
+    label { display: grid; gap: 4px; margin-bottom: 14px; font-weight: 600; }
+    input, button { padding: 10px 12px; border: 1px solid #64748b; border-radius: 8px; font: inherit; }
+    input { width: 100%; background: var(--page); color: var(--text); }
+    button { font-weight: 700; cursor: pointer; }
+    #themeToggle { background: var(--page); color: var(--text); }
+    #loginButton { width: 100%; background: #1e40af; color: #fff; }
+    #loginError { color: var(--error); }
+    #loginError:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <button id="themeToggle" type="button">Bật chế độ tối</button>
+    <h1>Đăng nhập MC</h1>
+    <form id="loginForm">
+      <label>Tài khoản
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" required autofocus>
+      </label>
+      <label>Mật khẩu
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="loginError" role="alert"></p>
+      <button id="loginButton">Đăng nhập</button>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById('loginForm');
+    const button = document.getElementById('loginButton');
+    const message = document.getElementById('loginError');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      button.disabled = true;
+      message.textContent = '';
+      try {
+        const response = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        if (response.ok) {
+          location.replace('/mc.html');
+          return;
+        }
+        message.textContent = (await response.json()).msg || 'Không thể đăng nhập.';
+      } catch {
+        message.textContent = 'Không thể kết nối. Vui lòng thử lại.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

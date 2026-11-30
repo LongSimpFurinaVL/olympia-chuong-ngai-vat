@@ -59,6 +59,7 @@
         <button id="themeToggle" type="button" class="px-3 py-2 rounded-xl font-bold text-xs">Bật chế độ tối</button>
         <button id="btnReveal" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs active:scale-95">🖼️ Mở Bức Tranh</button>
         <button id="btnReset" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-900 text-rose-300 border border-slate-700 font-bold text-xs active:scale-95">🔄 Ván Mới</button>
+        <button id="btnLogout" type="button" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 font-bold text-xs">Đăng xuất</button>
       </div>
     </div>
   </header>
@@ -134,18 +135,21 @@
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     let S = null, wasRevealed = false;
 
-    // MC gọi API quản trị (hỏi mật khẩu một lần mỗi phiên)
     async function admin(path, body) {
-      let key = sessionStorage.getItem('mcKey') || prompt('Nhập mật khẩu MC:');
-      if (!key) return;
-      const r = await fetch('/api/admin/' + path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
-        body: JSON.stringify(body || {})
-      });
-      if (r.status === 401) { sessionStorage.removeItem('mcKey'); alert('Sai mật khẩu MC'); return; }
-      if (!r.ok) { alert((await r.json()).msg || 'Không thể thực hiện thao tác.'); return; }
-      sessionStorage.setItem('mcKey', key);
+      try {
+        const response = await fetch('/api/admin/' + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body || {})
+        });
+        if (response.status === 401 || (response.ok && path === 'logout')) {
+          location.replace('/mc-login.html');
+          return;
+        }
+        if (!response.ok) alert((await response.json()).msg || 'Không thể thực hiện thao tác.');
+      } catch {
+        alert('Không thể thực hiện thao tác. Vui lòng thử lại.');
+      }
     }
 
     function render() {
@@ -188,7 +192,10 @@
       $('board').innerHTML = S.leaderboard.length ? S.leaderboard.map((p, i) => `
         <tr class="${i === 0 ? 'bg-amber-400/10 font-bold' : ''}">
           <td class="py-2 px-2 ${i === 0 ? 'text-amber-400' : 'text-slate-400'}">${['🥇', '🥈', '🥉'][i] || i + 1}</td>
-          <td class="py-2 px-2 ${i === 0 ? 'text-amber-300' : 'text-white'}">${esc(p.name)}</td>
+          <td class="py-2 px-2 ${i === 0 ? 'text-amber-300' : 'text-white'}">
+            ${esc(p.name)}
+            ${p.locked ? `<span class="block text-xs text-amber-400">Đang bị khóa</span><button type="button" data-unlock="${esc(p.name)}" class="mt-1 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white">Cho chơi lại</button>` : ''}
+          </td>
           <td class="py-2 px-2 text-center text-slate-300">${p.solved}/6</td>
           <td class="py-2 px-2 text-right font-black font-display ${i === 0 ? 'text-amber-400' : 'text-blue-400'}">${p.score}</td>
         </tr>`).join('')
@@ -211,6 +218,11 @@
     }
 
     $('btnAgree').onclick = () => admin('reveal');
+    $('btnLogout').onclick = () => admin('logout');
+    $('board').onclick = event => {
+      const button = event.target.closest('button[data-unlock]');
+      if (button) admin('unlock', { name: button.dataset.unlock });
+    };
     $('btnReveal').onclick = () => admin('reveal');
     $('btnReset').onclick = () => { if (confirm('Bắt đầu ván mới? Tất cả điểm số sẽ bị xoá.')) admin('reset'); };
 
