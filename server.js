@@ -22,7 +22,7 @@ const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
 let G;
 function fresh() {
   clearTimeout(G?.activeClue?.timeout);
-  G = { activeClue: null, opened: {}, revealed: false, winner: null, pending: null, players: Object.create(null), lockedBrowsers: new Map() };
+  G = { activeClue: null, closed: {}, revealed: false, winner: null, pending: null, players: Object.create(null), lockedBrowsers: new Map() };
 }
 fresh();
 
@@ -30,12 +30,13 @@ function closeClue() {
   if (!G.activeClue) return;
   const { idx, answered, timeout } = G.activeClue;
   clearTimeout(timeout);
-  G.opened[idx] = { by: answered.values().next().value ?? null };
+  G.closed[idx] = { by: answered.values().next().value ?? null };
   G.activeClue = null;
 }
 
-const hasActiveSolve = () => Boolean(G.activeClue?.answered.size);
-const openedCount = () => Object.keys(G.opened).length + Number(hasActiveSolve());
+const isClueSolved = idx => G.closed[idx]?.by != null
+  || (G.activeClue?.idx === idx && G.activeClue.answered.size > 0);
+const openedCount = () => data.clues.filter((_, idx) => isClueSolved(idx)).length;
 const reward = () => REWARDS[Math.max(1, Math.min(6, openedCount() || 1))];
 
 // Mảnh ghép có thể mở trước khi MC công bố đáp án.
@@ -50,9 +51,9 @@ function publicState() {
     clueScoring: { max: CLUE_POINTS, min: MIN_CLUE_POINTS, lossPerSecond: CLUE_POINTS_LOST_PER_SECOND },
     clues: data.clues.map((c, i) => ({
       idx: i, label: c.label, q: c.q, length: c.answer.length,
-      tileOpen: Boolean(G.revealed || G.opened[i] || (G.activeClue?.idx === i && hasActiveSolve())),
-      word: (G.opened[i] || G.revealed) ? c.answer : null,
-      by: G.opened[i] ? G.opened[i].by : null
+      tileOpen: G.revealed || isClueSolved(i),
+      word: (G.closed[i] || G.revealed) ? c.answer : null,
+      by: G.closed[i]?.by ?? null
     })),
     revealed: G.revealed,
     obstacle: G.revealed ? data.obstacle : null,
@@ -239,7 +240,7 @@ app.post('/api/admin/unlock', needAdmin, (req, res) => {
 app.post('/api/admin/open', needAdmin, (req, res) => {
   const idx = Number(req.body.idx);
   if (!Number.isInteger(idx) || !data.clues[idx]) return res.status(400).json({ ok: false, msg: 'Câu hỏi không hợp lệ.' });
-  if (G.revealed || G.opened[idx]) return res.status(409).json({ ok: false, msg: 'Câu này đã kết thúc.' });
+  if (G.revealed || G.closed[idx]) return res.status(409).json({ ok: false, msg: 'Câu này đã kết thúc.' });
   if (G.activeClue?.idx === idx) return res.json({ ok: true });
   closeClue();
   const startedAt = performance.now();

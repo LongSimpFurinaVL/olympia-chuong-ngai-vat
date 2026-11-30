@@ -169,7 +169,7 @@
       // Tiles
       $('tiles').innerHTML = S.clues.map(c => `
         <div onclick="admin('open',{idx:${c.idx}})"
-          class="tile cursor-pointer text-white font-display font-black flex items-center justify-center text-3xl sm:text-4xl ${c.tileOpen ? 'opacity-0 scale-90 pointer-events-none' : ''}">
+          class="tile text-white font-display font-black flex items-center justify-center text-3xl sm:text-4xl ${c.tileOpen ? 'opacity-0 scale-90 pointer-events-none' : c.word ? 'pointer-events-none' : 'cursor-pointer'}">
           ${c.idx + 1}
         </div>`).join('');
       $('star').classList.toggle('opacity-0', opened >= 6);
