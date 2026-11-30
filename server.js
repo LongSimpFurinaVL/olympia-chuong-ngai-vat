@@ -46,11 +46,14 @@ function broadcast() {
 const app = express();
 app.use(express.json({ limit: '10kb' }));
 // Giao diện được đặt cùng thư mục với server.js.
-app.get(['/', '/index.html'], (req, res) =>
+app.get('/', (req, res) =>
+  res.sendFile(path.join(__dirname, 'player.html'))
+);
+app.get('/index.html', (req, res) =>
   res.sendFile(path.join(__dirname, 'index.html'))
 );
-app.get('/mc.html', (req, res) =>
-  res.sendFile(path.join(__dirname, 'mc.html'))
+app.get(['/mc.html', '/mc-control.html'], (req, res) =>
+  res.sendFile(path.join(__dirname, 'index.html'))
 );
 app.get('/player.html', (req, res) =>
   res.sendFile(path.join(__dirname, 'player.html'))
