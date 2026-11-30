@@ -16,8 +16,8 @@
   <style>
     button { touch-action: manipulation; }
     /* Ô che luôn đặc: hover chỉ đổi màu, không làm trong suốt */
-    .tile { background-color: #3730a3; background-image: linear-gradient(to bottom right, #1d4ed8, #3730a3); box-shadow: inset 0 0 0 1px #ffffff33; transition: opacity 700ms ease, transform 700ms ease; }
-    .tile:hover { background-image: linear-gradient(to bottom right, #2563eb, #4338ca); }
+    #tiles .tile { background-color: #3730a3; background-image: linear-gradient(to bottom right, #1d4ed8, #3730a3); box-shadow: inset 0 0 0 1px #ffffff33; transition: opacity 700ms ease, transform 700ms ease; }
+    #tiles .tile:hover { background-image: linear-gradient(to bottom right, #2563eb, #4338ca); }
     :root { color-scheme: dark; }
     :root[data-theme="light"] { color-scheme: light; }
     #themeToggle { color: #f8fafc; background: #334155; border: 1px solid #64748b; }
@@ -168,10 +168,11 @@
 
       // Tiles
       $('tiles').innerHTML = S.clues.map(c => `
-        <div onclick="admin('open',{idx:${c.idx}})"
-          class="tile text-white font-display font-black flex items-center justify-center text-3xl sm:text-4xl ${c.tileOpen ? 'opacity-0 scale-90 pointer-events-none' : c.word ? 'pointer-events-none' : 'cursor-pointer'}">
+        <button type="button" onclick="admin('${c.word ? 'reveal-tile' : 'open'}',{idx:${c.idx}})"
+          aria-label="${c.word ? 'Mở mảnh ghép' : 'Gửi câu hỏi'} ${c.idx + 1}" ${c.tileOpen ? 'disabled' : ''}
+          class="tile text-white font-display font-black flex items-center justify-center text-3xl sm:text-4xl ${c.tileOpen ? 'opacity-0 scale-90 pointer-events-none' : 'cursor-pointer'}">
           ${c.idx + 1}
-        </div>`).join('');
+        </button>`).join('');
       $('star').classList.toggle('opacity-0', opened >= 6);
 
       // Clues
@@ -188,7 +189,7 @@
               <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${done ? 'bg-emerald-900/60 text-emerald-300' : 'bg-slate-800 text-amber-400 border border-slate-700'}">${c.length} chữ cái</span>
               ${done && c.by ? `<span class="text-[10px] bg-emerald-900/60 text-emerald-300 font-bold px-2 py-0.5 rounded-full">✓ ${esc(c.by)}</span>` : ''}
             </div>
-            ${done ? '' : S.activeClue === c.idx
+            ${done ? (c.tileOpen ? '' : `<button type="button" onclick="admin('reveal-tile',{idx:${c.idx}})" class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs">Mở mảnh ghép</button>`) : S.activeClue === c.idx
               ? `<div class="flex flex-wrap items-center justify-end gap-2">
                   <span id="clueCountdown" role="timer" class="text-sm font-black tabular-nums"></span>
                   <span class="text-xs font-bold text-amber-400">${S.activeAnswered.length} trả lời đúng</span>

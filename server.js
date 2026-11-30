@@ -30,13 +30,13 @@ function closeClue() {
   if (!G.activeClue) return;
   const { idx, answered, timeout } = G.activeClue;
   clearTimeout(timeout);
-  G.closed[idx] = { by: answered.values().next().value ?? null };
+  G.closed[idx] = { by: answered.values().next().value ?? null, tileOpen: answered.size > 0 };
   G.activeClue = null;
 }
 
-const isClueSolved = idx => G.closed[idx]?.by != null
+const isTileOpen = idx => G.closed[idx]?.tileOpen === true
   || (G.activeClue?.idx === idx && G.activeClue.answered.size > 0);
-const openedCount = () => data.clues.filter((_, idx) => isClueSolved(idx)).length;
+const openedCount = () => data.clues.filter((_, idx) => isTileOpen(idx)).length;
 const reward = () => REWARDS[Math.max(1, Math.min(6, openedCount() || 1))];
 
 // Mảnh ghép có thể mở trước khi MC công bố đáp án.
@@ -51,7 +51,7 @@ function publicState() {
     clueScoring: { max: CLUE_POINTS, min: MIN_CLUE_POINTS, lossPerSecond: CLUE_POINTS_LOST_PER_SECOND },
     clues: data.clues.map((c, i) => ({
       idx: i, label: c.label, q: c.q, length: c.answer.length,
-      tileOpen: G.revealed || isClueSolved(i),
+      tileOpen: G.revealed || isTileOpen(i),
       word: (G.closed[i] || G.revealed) ? c.answer : null,
       by: G.closed[i]?.by ?? null
     })),
@@ -255,6 +255,20 @@ app.post('/api/admin/open', needAdmin, (req, res) => {
 app.post('/api/admin/close', needAdmin, (req, res) => {
   if (G.activeClue?.idx === req.body.idx) {
     closeClue();
+    broadcast();
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/reveal-tile', needAdmin, (req, res) => {
+  const idx = req.body.idx;
+  if (!Number.isInteger(idx) || !data.clues[idx]) {
+    return res.status(400).json({ ok: false, msg: 'Mảnh ghép không hợp lệ.' });
+  }
+  const clue = G.closed[idx];
+  if (!clue) return res.status(409).json({ ok: false, msg: 'Hãy chốt câu trước khi mở mảnh ghép.' });
+  if (!clue.tileOpen) {
+    clue.tileOpen = true;
     broadcast();
   }
   res.json({ ok: true });
