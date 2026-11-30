@@ -1,0 +1,13 @@
+{
+  "topic": "Công nghệ phần mềm (Unit 3 - Computer Software)",
+  "obstacle": "SOFTWARE",
+  "image": "dapan.jpg",
+  "clues": [
+    { "label": "Hàng ngang 1", "answer": "OPERATINGSYSTEM", "q": "What type of system software manages computer hardware, software resources, and provides common services for computer programs? (Examples include Windows, macOS, and Linux)." },
+    { "label": "Hàng ngang 2", "answer": "PROGRAM", "q": "What is the term for the program code or instructions that are written by programmers, which are then compiled or interpreted to create software?" },
+    { "label": "Hàng ngang 3", "answer": "TEXTEDITOR", "q": "What category of software is used for creating, editing, and formatting plain text files, such as Notepad or Visual Studio Code?" },
+    { "label": "Hàng ngang 4", "answer": "UTILITY", "q": "What is the common name for a software application, especially one designed for a mobile device or a specific utility on a computer?" },
+    { "label": "Hàng ngang 5", "answer": "MALWARE", "q": "What is the general term for intrusive or hostile software, including viruses, spyware, and ransomware, designed to damage or exploit computer systems?" },
+    { "label": "Hàng ngang 6", "answer": "APPSTORE", "q": "What is the digital platform or virtual marketplace where users can browse, download, and install various software applications (e.g., Google Play, Apple App Store)?" }
+  ]
+}

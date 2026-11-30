@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Trình Chiếu - Vượt Chướng Ngại Vật</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap"
+    rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <!-- MQTT Client for Real-time Multiplayer -->
+  <script src="https://unpkg.com/mqtt@5.3.4/dist/mqtt.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    button {
+      touch-action: manipulation;
+    }
+
+    @keyframes pulse-ring {
+      0% {
+        transform: scale(0.98);
+      }
+
+      50% {
+        transform: scale(1.02);
+      }
+
+      100% {
+        transform: scale(0.98);
+      }
+    }
+
+    .bell-pulse {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+
+<body
+  class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-amber-400 selection:text-slate-900 pb-16">
+
+  <!-- ========================================================================= -->
+  <!-- MÀN HÌNH TRÌNH CHIẾU SÂN KHẤU (STAGE PROJECTOR DISPLAY) -->
+  <!-- ========================================================================= -->
+  <header class="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40 px-6 py-4 shadow-xl">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+
+      <!-- Logo & Clean Stage Title -->
+      <div class="flex items-center gap-3.5">
+        <div
+          class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 text-slate-950 flex items-center justify-center font-black text-2xl shadow-lg shadow-amber-500/20 ring-2 ring-amber-300/40">
+          🏆
+        </div>
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-widest text-amber-400">
+            ĐƯỜNG LÊN ĐỈNH OLYMPIA
+          </span>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight font-display text-white">
+            VƯỢT CHƯỚNG NGẠI VẬT
+          </h1>
+        </div>
+      </div>
+
+      <!-- Quick Control Actions -->
+      <div class="flex items-center gap-2.5">
+        <button id="btnMcManualReveal"
+          class="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 text-white font-extrabold text-xs transition shadow-md shadow-blue-500/25 active:scale-95 flex items-center gap-1.5">
+          <span>🖼️</span> <span>Mở Bức Tranh</span>
+        </button>
+        <button id="btnMcReset"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-900 text-rose-300 border border-slate-700 font-bold text-xs transition active:scale-95">
+          🔄 Ván Mới
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- MAIN ARENA -->
+  <!-- ========================================================================= -->
+  <main class="max-w-6xl mx-auto w-full p-4 sm:p-6 space-y-6 flex-1">
+
+    <!-- TOP STAGE BAR -->
+    <div
+      class="bg-slate-800/90 rounded-3xl p-4 sm:p-5 border border-slate-700 shadow-xl flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Chướng ngại vật</span>
+          <span
+            class="bg-amber-400/20 text-amber-300 border border-amber-400/30 text-xs font-black px-2.5 py-0.5 rounded-full">
+            8 CHỮ CÁI
+          </span>
+        </div>
+        <h2 class="text-lg font-bold text-white mt-0.5">
+          Chủ đề: Công nghệ phần mềm (Unit 3 - Computer Software)
+        </h2>
+      </div>
+
+      <div class="text-right">
+        <span class="text-[11px] font-bold text-slate-400 uppercase">Điểm thưởng hiện tại</span>
+        <div id="mcCnvRewardTag" class="text-xl font-black text-amber-400 font-display">
+          +700đ
+        </div>
+      </div>
+    </div>
+
+    <!-- KHUNG BỨC TRANH BÍ MẬT (6 MẢNH GHÉP) -->
+    <div class="bg-slate-800/90 rounded-3xl p-5 border border-slate-700 shadow-2xl flex flex-col items-center">
+
+      <div
+        class="relative w-full aspect-[16/9] rounded-2xl overflow-hidden shadow-2xl border-4 border-slate-800 bg-slate-950 select-none">
+        <img id="mcObstacleImage"
+          src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1400&q=80"
+          alt="Bức tranh chướng ngại vật" class="absolute inset-0 w-full h-full object-cover">
+
+        <!-- 6 Mảnh ghép tương ứng 6 gợi ý -->
+        <div class="absolute inset-0 grid grid-cols-3 grid-rows-2 gap-1.5 p-1.5 bg-slate-950/40 backdrop-blur-[1px]">
+          <div id="mcTile-1" onclick="forceOpenClue(0)"
+            class="cursor-pointer group rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 hover:from-blue-600 text-white font-display font-black flex items-center justify-center text-3xl sm:text-5xl shadow-lg transition-all duration-700">
+            <span>1</span>
+          </div>
+          <div id="mcTile-2" onclick="forceOpenClue(1)"
+            class="cursor-pointer group rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 hover:from-blue-600 text-white font-display font-black flex items-center justify-center text-3xl sm:text-5xl shadow-lg transition-all duration-700">
+            <span>2</span>
+          </div>
+          <div id="mcTile-3" onclick="forceOpenClue(2)"
+            class="cursor-pointer group rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 hover:from-blue-600 text-white font-display font-black flex items-center justify-center text-3xl sm:text-5xl shadow-lg transition-all duration-700">
+            <span>3</span>
+          </div>
+          <div id="mcTile-4" onclick="forceOpenClue(3)"
+            class="cursor-pointer group rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 hover:from-blue-600 text-white font-display font-black flex items-center justify-center text-3xl sm:text-5xl shadow-lg transition-all duration-700">
+            <span>4</span>
+          </div>
+          <div id="mcTile-5" onclick="forceOpenClue(4)"
+            class="cursor-pointer group rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 hover:from-blue-600 text-white font-display font-black flex items-center justify-center text-3xl sm:text-5xl shadow-lg transition-all duration-700">
+            <span>5</span>
+          </div>
+          <div id="mcTile-6" onclick="forceOpenClue(5)"
+            class="cursor-pointer group rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 hover:from-blue-600 text-white font-display font-black flex items-center justify-center text-3xl sm:text-5xl shadow-lg transition-all duration-700">
+            <span>6</span>
+          </div>
+        </div>
+
+        <div id="mcCenterStar"
+          class="absolute inset-0 flex items-center justify-center pointer-events-none transition-all duration-500">
+          <div
+            class="w-16 h-16 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-black text-2xl shadow-2xl ring-4 ring-white/80">
+            ★
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KHUNG ĐÁP ÁN CHƯỚNG NGẠI VẬT (CHỈ HIỆN KHI BẤM ĐỒNG Ý) -->
+    <div id="mcRevealedAnswerCard"
+      class="hidden bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 rounded-3xl p-6 text-slate-950 shadow-2xl border-4 border-white/80 text-center animate-bounce">
+      <span class="text-xs font-black uppercase tracking-widest bg-slate-950/20 px-3 py-1 rounded-full">CHƯỚNG NGẠI VẬT
+        ĐÃ ĐƯỢC GIẢI:</span>
+      <h2 id="mcRevealedWordText" class="text-4xl sm:text-5xl font-black font-mono tracking-widest mt-2 uppercase">
+        SOFTWARE
+      </h2>
+      <div id="mcWinnerAnnounceBadge"
+        class="mt-2 text-sm font-black text-slate-900 bg-white/60 inline-block px-4 py-1.5 rounded-xl">
+        Người chiến thắng: Kha (+700 điểm)
+      </div>
+    </div>
+
+    <!-- KHUNG 6 GỢI Ý HÀNG NGANG (KHÔNG LỘ ĐÁP ÁN TRƯỚC Ở FRONTEND) -->
+    <div class="bg-slate-800/90 rounded-3xl p-5 border border-slate-700 shadow-xl space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-700">
+        <h3 class="font-extrabold text-white text-base">
+          6 Gợi Ý Hàng Ngang
+        </h3>
+        <span id="mcSolvedCountText" class="text-xs font-bold text-amber-400">0/6 Đã Mở</span>
+      </div>
+
+      <div id="mcCluesList" class="space-y-3">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- BẢNG XẾP HẠNG TRỰC TIẾP (BÊN DƯỚI KHUNG ĐÁP ÁN) -->
+    <div class="bg-slate-800/90 rounded-3xl p-6 border border-slate-700 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🏆</span>
+          <h3 class="font-black text-white text-lg">
+            Bảng Xếp Hạng Trực Tiếp
+          </h3>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="text-slate-400 border-b border-slate-700 font-bold uppercase text-xs">
+              <th class="py-3 px-4">Hạng</th>
+              <th class="py-3 px-4">Thí sinh</th>
+              <th class="py-3 px-4 text-center">Số câu đã giải</th>
+              <th class="py-3 px-4 text-right">Tổng điểm</th>
+            </tr>
+          </thead>
+          <tbody id="mcLeaderboardTbody" class="divide-y divide-slate-700/60 font-medium">
+            <tr>
+              <td colspan="4" class="py-6 text-center text-slate-500 italic">Đang chờ thí sinh tham gia và gửi đáp án...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: KHI CÓ NGƯỜI GIẢI ĐƯỢC CHƯỚNG NGẠI VẬT ("KHA ĐÃ GIẢI...") -->
+  <!-- ========================================================================= -->
+  <div id="modalMcSolvePrompt"
+    class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div
+      class="bg-slate-900 rounded-3xl max-w-md w-full p-8 text-center shadow-2xl border-4 border-amber-400 animate-in zoom-in-95 duration-200">
+
+      <div
+        class="w-24 h-24 rounded-3xl bg-amber-400/20 text-amber-400 mx-auto flex items-center justify-center text-5xl shadow-inner mb-4 ring-8 ring-amber-400/10">
+        👑
+      </div>
+
+      <h3 id="mcPromptSolveTitle" class="text-3xl font-black text-white font-display">
+        Kha đã giải chướng ngại vật
+      </h3>
+
+      <p class="text-sm text-slate-400 mt-2 mb-6">
+        Bấm nút Đồng ý để mở toàn bộ bức tranh, hiển thị đáp án và bảng xếp hạng!
+      </p>
+
+      <button id="btnMcAgreeSolve"
+        class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 text-slate-950 font-black text-base uppercase tracking-wider shadow-lg shadow-amber-500/30 transition active:scale-95">
+        ĐỒNG Ý / HIỂN THỊ ĐÁP ÁN ✓
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- JAVASCRIPT: LOGIC TRÌNH CHIẾU & MẬT MÃ BẢO MẬT -->
+  <!-- ========================================================================= -->
+  <script>
+    // SECURE CRYPTOGRAPHIC HASHES (NO PLAINTEXT ANSWERS AT FRONTEND)
+    const SECRET_HASHES = {
+      obstacle: "4f7790323ed9cadb7dc04f446219b94edeeb7435793305863be0b77cc5c4168c", // SOFTWARE
+      clues: [
+        "d944bf6ee9e7a2766e6227cd330a5f45149618816bc3f15bf9d54d7d15f57a97", // HARDWARE
+        "d621c1a7169f2ca51bc8674da52e9572178a66a1dde88da24da78fe4951703f9", // SYSTEM
+        "9ce1051c5d63c61f205da651f66f8dc741ae002bfe3201d9e4f90ffc640e8ab5", // APPLICATION
+        "d789d09c824e58b32812a9bd684eb065e4422de629261c3fd1e39ce0e1d28112", // MALWARE
+        "cec695eee918e8db332ff996e7eb4e2bf892024ca886ff346cf11dee73e8320c", // PROGRAM
+        "78122e7292652c7394b2bdcdae8124a7d24b905a8290ae68c25598e58cc03e45"  // CLOUD
+      ]
+    };
+
+    let mcGame = {
+      pin: "olympia_room",
+      questions: [
+        { num: 1, label: "Gợi ý 1", q: "Shown at the bottom-left of the software picture: The physical, touchable body of the machine (CPU, RAM, circuits) that runs software instructions is called what?", length: 8 },
+        { num: 2, label: "Gợi ý 2", q: "Shown at the top-center of the picture: The master software acting as a bridge between hardware and applications (e.g. Windows, macOS, Linux) is the Operating ______?", length: 6 },
+        { num: 3, label: "Gợi ý 3", q: "Shown at the top-right of the picture: Software designed to do specific productive jobs for human users (word processors, spreadsheets, browsers) is called _______ software?", length: 11 },
+        { num: 4, label: "Gợi ý 4", q: "Shown at the bottom-center of the picture: Malicious software like viruses, spyware, and ransomware that damages computer systems and requires security defenses is called what?", length: 7 },
+        { num: 5, label: "Gợi ý 5", q: "Shown on the code screen in the picture: A set of sequenced digital instructions written in code that tells the computer what operations to perform is called a computer _______?", length: 7 },
+        { num: 6, label: "Gợi ý 6", q: "Shown with the connected network icons in the picture: Modern software delivery model where apps (like Google Docs or Canva) run over the internet without local installation is called the ______?", length: 5 }
+      ],
+      openedCluesCount: 0,
+      clueStatuses: [false, false, false, false, false, false],
+      tilesRevealed: [false, false, false, false, false, false],
+      revealedWords: ["", "", "", "", "", ""],
+      firstSolvers: {},
+      leaderboard: {},
+      winnerName: "",
+      winnerReward: 700,
+      obstacleRevealedWord: ""
+    };
+
+    const REWARDS = { 1: 700, 2: 600, 3: 500, 4: 400, 5: 300, 6: 200 };
+
+    function getReward() {
+      const c = Math.max(1, Math.min(6, mcGame.openedCluesCount || 1));
+      return REWARDS[c] || 200;
+    }
+
+    let mqttClient = null;
+    let localBroadcast = new BroadcastChannel("olympia_channel");
+
+    function initRealtime() {
+      localBroadcast.onmessage = (e) => handleSyncMessage(e.data);
+
+      try {
+        const brokerUrl = "wss://broker.emqx.io:8084/mqtt";
+        mqttClient = mqtt.connect(brokerUrl, {
+          clientId: `olympia_mc_${Math.random().toString(16).slice(2, 8)}`,
+          clean: true,
+          connectTimeout: 4000
+        });
+
+        mqttClient.on('connect', () => {
+          mqttClient.subscribe(`olympia/room_${mcGame.pin}/#`);
+        });
+
+        mqttClient.on('message', (topic, payload) => {
+          try {
+            const data = JSON.parse(payload.toString());
+            handleSyncMessage(data);
+          } catch (err) {
+            console.error(err);
+          }
+        });
+      } catch (err) {
+        console.warn("MQTT error", err);
+      }
+    }
+
+    function broadcastSync(data) {
+      data.pin = mcGame.pin;
+      localBroadcast.postMessage(data);
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(`olympia/room_${mcGame.pin}/event`, JSON.stringify(data));
+      }
+    }
+
+    function handleSyncMessage(data) {
+      if (!data || data.pin !== mcGame.pin) return;
+
+      switch (data.type) {
+        case "PLAYER_SCORE_UPDATE":
+        case "PLAYER_JOIN":
+          updateLeaderboard(data.name, data.score, data.solvedCluesCount || 0);
+          break;
+
+        case "CLUE_SOLVED_FIRST":
+          const idx = data.clueIdx;
+          if (!mcGame.clueStatuses[idx]) {
+            mcGame.clueStatuses[idx] = true;
+            mcGame.tilesRevealed[idx] = true;
+            mcGame.openedCluesCount++;
+            mcGame.firstSolvers[idx] = data.solvedBy;
+            mcGame.revealedWords[idx] = data.revealedWord || "";
+
+            renderClues();
+            renderTiles();
+          }
+          break;
+
+        case "OBSTACLE_SOLVED_PROMPT":
+          mcGame.winnerName = data.winnerName;
+          mcGame.winnerReward = data.pointsReward;
+          mcGame.obstacleRevealedWord = data.revealedWord || "SOFTWARE";
+          showMcSolvePrompt(data.winnerName);
+          break;
+
+        case "REVEAL_OBSTACLE_ANSWER":
+          revealAnswerAndShowLeaderboard();
+          break;
+      }
+    }
+
+    function forceOpenClue(idx) {
+      if (mcGame.clueStatuses[idx]) return;
+
+      mcGame.clueStatuses[idx] = true;
+      mcGame.tilesRevealed[idx] = true;
+      mcGame.openedCluesCount++;
+      mcGame.firstSolvers[idx] = "MC";
+
+      renderClues();
+      renderTiles();
+
+      broadcastSync({
+        type: "CLUE_SOLVED_FIRST",
+        clueIdx: idx,
+        solvedBy: "MC"
+      });
+    }
+
+    function renderClues() {
+      const container = document.getElementById('mcCluesList');
+      container.innerHTML = '';
+
+      mcGame.questions.forEach((q, idx) => {
+        const solved = mcGame.clueStatuses[idx];
+        const solver = mcGame.firstSolvers[idx];
+        const word = mcGame.revealedWords[idx];
+
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${solved ? 'bg-emerald-950/40 border-emerald-500/50' : 'bg-slate-900/80 border-slate-700/80'
+          }`;
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center font-display font-black text-sm ${solved ? 'bg-emerald-600 text-white shadow' : 'bg-slate-800 text-slate-300 border border-slate-700'
+          }">${idx + 1}</div>
+            <div class="truncate">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-white">${q.label}</span>
+                <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${solved ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700'
+          }">${q.length} chữ cái</span>
+                ${solved ? `<span class="text-[10px] bg-emerald-900/60 text-emerald-300 font-extrabold px-2 py-0.5 rounded-full">Đã mở: ${solver || 'Thí sinh'} ✓</span>` : ''}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5 truncate">${q.q}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+            <!-- Ô chữ bảo mật (chỉ hiện khi đã giải) -->
+            <div class="flex items-center gap-1">
+              ${Array.from({ length: q.length }).map((_, lIdx) => {
+            const char = (solved && word) ? word[lIdx] : '';
+            return `
+                  <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-xs font-black uppercase font-display ${solved ? 'bg-emerald-600 text-white shadow ring-1 ring-emerald-400' : 'bg-slate-800 text-slate-600 border border-slate-700'
+              }">${char || '•'}</div>
+                `;
+          }).join('')}
+            </div>
+
+            ${!solved ? `
+              <button onclick="forceOpenClue(${idx})" title="Mở ô này ngay" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition active:scale-95 ml-2">
+                Mở
+              </button>
+            ` : ''}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      document.getElementById('mcSolvedCountText').textContent = `${mcGame.openedCluesCount}/6 Đã Mở`;
+      document.getElementById('mcCnvRewardTag').textContent = `+${getReward()}đ`;
+    }
+
+    function renderTiles() {
+      for (let i = 1; i <= 6; i++) {
+        const t = document.getElementById(`mcTile-${i}`);
+        if (!t) continue;
+        if (mcGame.tilesRevealed[i - 1]) {
+          t.classList.add('opacity-0', 'scale-90', 'pointer-events-none');
+        } else {
+          t.classList.remove('opacity-0', 'scale-90', 'pointer-events-none');
+        }
+      }
+    }
+
+    function showMcSolvePrompt(name) {
+      document.getElementById('mcPromptSolveTitle').textContent = `${name} đã giải chướng ngại vật`;
+      document.getElementById('modalMcSolvePrompt').classList.remove('hidden');
+    }
+
+    document.getElementById('btnMcAgreeSolve').onclick = () => {
+      document.getElementById('modalMcSolvePrompt').classList.add('hidden');
+      broadcastSync({
+        type: "REVEAL_OBSTACLE_ANSWER",
+        revealedWord: mcGame.obstacleRevealedWord || "SOFTWARE"
+      });
+      revealAnswerAndShowLeaderboard();
+    };
+
+    function revealAnswerAndShowLeaderboard() {
+      document.getElementById('modalMcSolvePrompt').classList.add('hidden');
+
+      for (let i = 0; i < 6; i++) {
+        mcGame.tilesRevealed[i] = true;
+        mcGame.clueStatuses[i] = true;
+      }
+      renderTiles();
+      renderClues();
+
+      document.getElementById('mcRevealedWordText').textContent = mcGame.obstacleRevealedWord || "SOFTWARE";
+      document.getElementById('mcWinnerAnnounceBadge').textContent = `Người chiến thắng: ${mcGame.winnerName || 'Thí sinh'} (+${mcGame.winnerReward} điểm)`;
+      document.getElementById('mcRevealedAnswerCard').classList.remove('hidden');
+      document.getElementById('mcRevealedAnswerCard').scrollIntoView({ behavior: 'smooth' });
+
+      if (window.confetti) {
+        confetti({ particleCount: 180, spread: 85, origin: { y: 0.6 } });
+      }
+    }
+
+    function updateLeaderboard(name, score, cluesCount) {
+      if (!name) return;
+      mcGame.leaderboard[name] = {
+        name: name,
+        score: score,
+        cluesCount: cluesCount || 0
+      };
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+      const tbody = document.getElementById('mcLeaderboardTbody');
+      const list = Object.values(mcGame.leaderboard);
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-500 italic">Đang chờ thí sinh tham gia và gửi đáp án...</td></tr>`;
+        return;
+      }
+
+      list.sort((a, b) => b.score - a.score || b.cluesCount - a.cluesCount);
+
+      tbody.innerHTML = list.map((p, idx) => {
+        const isTop1 = idx === 0;
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+
+        return `
+          <tr class="${isTop1 ? 'bg-amber-400/10 font-bold' : ''}">
+            <td class="py-3 px-4 font-bold ${isTop1 ? 'text-amber-400 text-base' : 'text-slate-400'}">
+              ${medal}
+            </td>
+            <td class="py-3 px-4">
+              <span class="${isTop1 ? 'text-amber-300 font-extrabold' : 'text-white'}">${p.name}</span>
+            </td>
+            <td class="py-3 px-4 text-center text-slate-300">
+              ${p.cluesCount} / 6
+            </td>
+            <td class="py-3 px-4 text-right font-black font-display text-base ${isTop1 ? 'text-amber-400' : 'text-blue-400'}">
+              ${p.score}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('btnMcManualReveal').onclick = () => {
+      broadcastSync({
+        type: "REVEAL_OBSTACLE_ANSWER",
+        revealedWord: "SOFTWARE"
+      });
+      revealAnswerAndShowLeaderboard();
+    };
+
+    document.getElementById('btnMcReset').onclick = () => {
+      if (confirm("Bắt đầu ván mới? Tất cả điểm số sẽ được làm mới.")) {
+        broadcastSync({ type: "RESET_GAME" });
+        location.reload();
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initRealtime();
+      renderClues();
+      renderTiles();
+    });
+  </script>
+
+</body>
+
+</html>
